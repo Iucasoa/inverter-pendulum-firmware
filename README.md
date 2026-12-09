@@ -25,6 +25,49 @@ Para compilar, abra `esp32_pid_eng/esp32_pid_eng.ino` na Arduino IDE (os outros 
 
 ---
 
+## Hardware
+
+### Componentes
+
+| Componente | Especificação | Função |
+|---|---|---|
+| **Microcontrolador** | ESP32 DevKit (30 pinos) | Lê o encoder, gera os pulsos do motor e roda o controle |
+| **Driver do motor** | A4988, microstepping 1/16 | Aciona o motor de passo a partir dos sinais `STEP`/`DIR`/`ENABLE` |
+| **Motor do braço** | Motor de passo bipolar NEMA 14 (200 passos/volta) | Gira o braço; com 1/16 dá **3200 passos/volta** (0,1125°/passo) |
+| **Sensor da haste** | Encoder incremental óptico `E38S6G5-600B-G24N`, 600 PPR | Mede o ângulo da haste: **2400 contagens/volta** em quadratura 4×, ou **0,15°/contagem** |
+| **Haste** | 8,5 g, 29 cm | Pêndulo (valores usados no modelo: `M_MASSA`, `L_COMP`) |
+| **Alimentação** | Fonte para o motor no `VMOT` do A4988 + USB para o ESP32 | O motor não deve ser alimentado pelo ESP32 |
+
+### Pinagem do ESP32
+
+| Sinal | GPIO | Ligação | Observação |
+|---|:---:|---|---|
+| Encoder canal A | `32` | Fio verde do encoder | Pull-up para 3,3 V |
+| Encoder canal B | `33` | Fio branco do encoder | Pull-up para 3,3 V |
+| `STEP` | `25` | A4988 `STEP` | Pulsos gerados por DDS a 20 kHz |
+| `DIR` | `26` | A4988 `DIR` | Sentido de giro |
+| `ENABLE` | `27` | A4988 `EN` | Ativo em nível baixo; use `-1` em `PIN_EN` se o `EN` estiver fixo no GND |
+| Botão BOOT | `0` | Botão da própria placa | Atalhos `c` / `a` / `u` |
+
+> Os pinos `STEP` e `DIR` precisam ser **GPIO < 32**: o firmware escreve neles direto no registrador. O encoder fica nos GPIO 32/33, lidos de uma vez pelo registrador `GPIO.in1`.
+
+### Driver A4988
+
+- **Microstepping 1/16:** pinos `MS1`, `MS2` e `MS3` em nível alto. Se mudar, ajuste `PASSOS_POR_VOLTA` no `.ino`.
+- **Corrente:** ajuste o trimpot do A4988 (Vref) para a corrente nominal do motor e use dissipador no driver. Corrente baixa faz o motor **perder passos**, e o firmware perde a posição real do braço.
+- **Capacitor:** coloque um eletrolítico (≥ 47 µF) entre `VMOT` e `GND`, perto do driver, para proteger o A4988 de picos de tensão.
+- **`RESET` e `SLEEP`** ligados entre si (nível alto), para o driver ficar sempre ativo.
+- **Velocidade máxima:** `FREQ_MAX_HZ` = 8000 passos/s, cerca de 2,5 voltas/s do braço.
+- **Sentido:** se o motor girar para o lado contrário, use `DIR_INVERT` no `.ino` ou o comando `i`.
+
+### Temporização no ESP32
+
+- **Timer de hardware a 20 kHz (50 µs):** lê o encoder, gera os pulsos `STEP` e marca o ciclo de controle.
+- **Malha de controle a 1 kHz (1 ms):** PID do equilíbrio e swing-up.
+- **Serial a 115200 baud:** comandos, status a 10 Hz e telemetria a 50 Hz.
+
+---
+
 ## Como o swing-up funciona
 
 Energia normalizada da haste (0 = parada embaixo, 2 = parada no topo):
