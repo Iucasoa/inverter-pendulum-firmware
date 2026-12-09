@@ -27,12 +27,19 @@ Para compilar, abra `esp32_pid_eng/esp32_pid_eng.ino` na Arduino IDE (os outros 
 
 ## Hardware
 
+<p align="center">
+  <img src="docs/img/pendulo_bancada.jpg" alt="Bancada do pêndulo invertido rotacional" width="360">
+  <br>
+  <em>Bancada: motor de passo na base, braço com o encoder e a haste equilibrada no topo.</em>
+</p>
+
 ### Componentes
 
 | Componente | Especificação | Função |
 |---|---|---|
 | **Microcontrolador** | ESP32 DevKit (30 pinos) | Lê o encoder, gera os pulsos do motor e roda o controle |
 | **Driver do motor** | A4988, microstepping 1/16 | Aciona o motor de passo a partir dos sinais `STEP`/`DIR`/`ENABLE` |
+| **Shield** | Shield para driver A4988 | Recebe o A4988 encaixado e concentra as ligações do driver, do motor e da alimentação |
 | **Motor do braço** | Motor de passo bipolar NEMA 14 (200 passos/volta) | Gira o braço; com 1/16 dá **3200 passos/volta** (0,1125°/passo) |
 | **Sensor da haste** | Encoder incremental óptico `E38S6G5-600B-G24N`, 600 PPR | Mede o ângulo da haste: **2400 contagens/volta** em quadratura 4×, ou **0,15°/contagem** |
 | **Haste** | 8,5 g, 29 cm | Pêndulo (valores usados no modelo: `M_MASSA`, `L_COMP`) |
@@ -44,19 +51,21 @@ Para compilar, abra `esp32_pid_eng/esp32_pid_eng.ino` na Arduino IDE (os outros 
 |---|:---:|---|---|
 | Encoder canal A | `32` | Fio verde do encoder | Pull-up para 3,3 V |
 | Encoder canal B | `33` | Fio branco do encoder | Pull-up para 3,3 V |
-| `STEP` | `25` | A4988 `STEP` | Pulsos gerados por DDS a 20 kHz |
-| `DIR` | `26` | A4988 `DIR` | Sentido de giro |
-| `ENABLE` | `27` | A4988 `EN` | Ativo em nível baixo; use `-1` em `PIN_EN` se o `EN` estiver fixo no GND |
+| `STEP` | `25` | `STEP` do shield (A4988) | Pulsos gerados por DDS a 20 kHz |
+| `DIR` | `26` | `DIR` do shield (A4988) | Sentido de giro |
+| `ENABLE` | `27` | `EN` do shield (A4988) | Ativo em nível baixo; use `-1` em `PIN_EN` se o `EN` estiver fixo no GND |
 | Botão BOOT | `0` | Botão da própria placa | Atalhos `c` / `a` / `u` |
 
 > Os pinos `STEP` e `DIR` precisam ser **GPIO < 32**: o firmware escreve neles direto no registrador. O encoder fica nos GPIO 32/33, lidos de uma vez pelo registrador `GPIO.in1`.
 
-### Driver A4988
+### Driver A4988 e shield
 
-- **Microstepping 1/16:** pinos `MS1`, `MS2` e `MS3` em nível alto. Se mudar, ajuste `PASSOS_POR_VOLTA` no `.ino`.
+O A4988 vai encaixado no **shield**, que faz as ligações do driver com o motor e com a fonte.
+
+- **Microstepping 1/16:** `MS1`, `MS2` e `MS3` em nível alto (no shield, pelos jumpers de microstepping). Se mudar, ajuste `PASSOS_POR_VOLTA` no `.ino`.
 - **Corrente:** ajuste o trimpot do A4988 (Vref) para a corrente nominal do motor e use dissipador no driver. Corrente baixa faz o motor **perder passos**, e o firmware perde a posição real do braço.
-- **Capacitor:** coloque um eletrolítico (≥ 47 µF) entre `VMOT` e `GND`, perto do driver, para proteger o A4988 de picos de tensão.
-- **`RESET` e `SLEEP`** ligados entre si (nível alto), para o driver ficar sempre ativo.
+- **Encaixe:** confira a orientação do A4988 no shield (pino `EN` do módulo no lugar marcado como `EN`). Invertido, ele queima ao ligar a fonte.
+- **Ligar e desligar:** só conecte ou desconecte o motor com a fonte desligada.
 - **Velocidade máxima:** `FREQ_MAX_HZ` = 8000 passos/s, cerca de 2,5 voltas/s do braço.
 - **Sentido:** se o motor girar para o lado contrário, use `DIR_INVERT` no `.ino` ou o comando `i`.
 
